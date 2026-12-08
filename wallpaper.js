@@ -29,6 +29,8 @@
 
   const FACE_CX = DATA.faceCenter[0] * SRC_W;
   const FACE_CY = DATA.faceCenter[1] * SRC_H;
+  const FACE_BOX_W = DATA.faceBox ? DATA.faceBox.w * SRC_W : 365;
+  const FACE_BOX_H = DATA.faceBox ? DATA.faceBox.h * SRC_H : 315;
   const EYE_MID_X = ((DATA.eyes.left.cx + DATA.eyes.right.cx) * 0.5) * SRC_W;
   const EYE_MID_Y = ((DATA.eyes.left.cy + DATA.eyes.right.cy) * 0.5) * SRC_H;
 
@@ -211,39 +213,23 @@
       glowCanvas.width = Math.max(1, Math.round(vw * 0.28));
       glowCanvas.height = Math.max(1, Math.round(vh * 0.28));
 
-      // Compute seamless full-screen base framing:
-      // Portrait occupies x: 294..1024 (730px wide) with dramatic black space on left.
-      // Anchor bottom-right cleanly on standard widescreen laptops so right shoulder never floats.
-      const aspect = vw / Math.max(1, vh);
-      if (aspect >= 1.28) {
-        const sH = vh / SRC_H;
-        const sW = vw / SRC_W;
-        this.baseScale = Math.max(sH, sW);
-        // Ensure active portrait width (x: 290..1024) always fits horizontally
-        const activeWidth = (SRC_W - 285) * this.baseScale;
-        if (activeWidth > vw * 0.96) {
-          this.baseScale = (vw * 0.96) / (SRC_W - 285);
-        }
-        this.baseOffsetX = vw - SRC_W * this.baseScale;
-        this.baseOffsetY = vh - SRC_H * this.baseScale;
-      } else {
-        // Narrow / tall screens: frame the active portrait cleanly
-        this.baseScale = Math.min(vw / (SRC_W - 270), vh / SRC_H);
-        this.baseOffsetX = vw - SRC_W * this.baseScale;
-        this.baseOffsetY = (vh - SRC_H * this.baseScale) * 0.5;
-      }
+      // Compute seamless full-screen base framing so the full portrait fits cleanly
+      this.baseScale = Math.min((vw * 0.94) / SRC_W, vh / SRC_H);
+      const renderedW = SRC_W * this.baseScale;
+      const renderedH = SRC_H * this.baseScale;
+      this.baseOffsetX = (vw - renderedW) * 0.5;
+      // Anchor to bottom on landscape/widescreen so jeans meet viewport edge cleanly; center on very tall viewports
+      this.baseOffsetY = renderedH >= vh * 0.85 ? (vh - renderedH) : (vh - renderedH) * 0.5;
     },
 
     update(elapsed) {
-      // Phase 2: Smooth cinematic face zoom from 7.0s to 10.4s
+      // Phase 2: Smooth cinematic face zoom from 7.0s to 10.4s (after 2s full reveal hold)
       const zp = smootherstep(REVEAL_END, ZOOM_END, elapsed);
       this.zoomProgress = zp;
 
-      // Target close-up framing: eyes, bindi, nose, smile, upper mehendi hand & flowing side hair
-      const desiredCloseHeight = 325; // portrait units spanning crown-hair to chin/upper-hand
-      const desiredCloseWidth  = 465; // portrait units spanning left waves to right waves
-      const closeScale = Math.min(vh / desiredCloseHeight, vw / desiredCloseWidth);
-      const targetScale = Math.max(this.baseScale * 1.48, Math.min(this.baseScale * 2.12, closeScale));
+      // Target close-up portrait framing: crown hair, eyes, nose, smile, neck & flowing side hair
+      const closeScale = Math.min(vh / FACE_BOX_H, vw / FACE_BOX_W);
+      const targetScale = Math.max(this.baseScale * 1.65, Math.min(this.baseScale * 3.4, closeScale));
 
       // Subtle living micro-breathing drift after zoom settles (never resets to black)
       const postZoom = smoothstep(ZOOM_END, ZOOM_END + 2.5, elapsed);
@@ -251,19 +237,15 @@
       const breathPanX = postZoom * (Math.sin((elapsed - ZOOM_END) * 0.23) * 4.5);
       const breathPanY = postZoom * (Math.cos((elapsed - ZOOM_END) * 0.29) * 3.0);
 
-      // Focus point in portrait coordinates: eyes/bindi/nose/smile slightly centered
-      const focusX = FACE_CX - 14 + breathPanX;
-      const focusY = FACE_CY + 6 + breathPanY;
+      // Focus point in portrait coordinates: centered cleanly on face & upper hair silhouette
+      const focusX = FACE_CX - 10 + breathPanX;
+      const focusY = FACE_CY - 6 + breathPanY;
 
       const curScale = this.baseScale + (targetScale - this.baseScale) * zp;
       const finalScale = curScale * (1 + breathZoom);
 
-      const closeOffsetX = vw * 0.515 - focusX * finalScale;
-      const closeOffsetY = vh * 0.495 - focusY * finalScale;
-
-      // Smoothly interpolate full-portrait anchor to face-centered close-up anchor
-      const baseXScaled = vw - SRC_W * finalScale;
-      const baseYScaled = this.baseOffsetY + (this.baseScale - finalScale) * (SRC_H * 0.5);
+      const closeOffsetX = vw * 0.50 - focusX * finalScale;
+      const closeOffsetY = vh * 0.49 - focusY * finalScale;
 
       // Exact match at zp = 0
       const startOX = this.baseOffsetX;
@@ -272,8 +254,6 @@
       this.scale = finalScale;
       this.offsetX = startOX + (closeOffsetX - startOX) * zp;
       this.offsetY = startOY + (closeOffsetY - startOY) * zp;
-      void baseXScaled;
-      void baseYScaled;
     },
 
     screenToPortraitX(sx) {
@@ -290,7 +270,7 @@
   // =========================================================================
   const INTRO_PARTICLES = 135;
   const introP = Array.from({ length: INTRO_PARTICLES }, (_, k) => ({
-    x: 280 + hash01(k * 9.1) * (SRC_W - 290),
+    x: 20 + hash01(k * 9.1) * (SRC_W - 40),
     y: -hash01(k * 5.7) * 380,
     speed: 90 + hash01(k * 3.3) * 155,
     swayAmp: 3 + hash01(k * 7.9) * 8,
@@ -312,7 +292,7 @@
         homeIdx,
         phase: hash01(k * 6.3 + 1.9) * 14.0,
         period: 4.8 + hash01(k * 8.9) * 4.4,
-        driftX: (baseX[homeIdx] < 600 ? -1 : 1) * (16 + hash01(k * 4.7) * 38),
+        driftX: (baseX[homeIdx] < FACE_CX ? -1 : 1) * (16 + hash01(k * 4.7) * 38),
         driftY: -8 + hash01(k * 15.1) * 34,
         curlFreq: 1.4 + hash01(k * 3.9) * 1.6,
         glyphIdx: 1 + Math.floor(hash01(k * 19.3) * 6),
