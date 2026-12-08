@@ -36,7 +36,7 @@
 
   // Timeline constants (seconds)
   const PHASE1_END = 5.0;     // 0–5s: top-to-bottom portrait materialization
-  const REVEAL_END = 7.0;     // 5–7s: 2-second full portrait reveal hold
+  const REVEAL_END = 6.0;     // 5–7s: 2-second full portrait reveal hold
   const ZOOM_END   = 10.4;    // 7–10.4s: smooth cinematic zoom toward face
 
   // Canvas setup
@@ -1085,6 +1085,83 @@
     const cx = parseFloat(params.get('_cx')) * window.innerWidth;
     const cy = parseFloat(params.get('_cy')) * window.innerHeight;
     cursor.onMove(cx, cy);
+  }
+
+  // =========================================================================
+  // 6. BACKGROUND MUSIC CONTROLLER (Autoplay + Smooth Fade-in + Toggle)
+  // =========================================================================
+  const bgMusic = document.getElementById('bg-music');
+  const musicBtn = document.getElementById('music-toggle');
+
+  if (bgMusic && musicBtn) {
+    const TARGET_VOL = 0.55;
+    let fadeRaf = null;
+    let userPaused = false;
+
+    function updateMusicUI(playing) {
+      musicBtn.textContent = playing ? '♪ Music: On' : '♪ Play Music';
+      musicBtn.classList.toggle('is-playing', playing);
+      musicBtn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    }
+
+    function fadeInVolume() {
+      if (fadeRaf) cancelAnimationFrame(fadeRaf);
+      const startVol = bgMusic.volume;
+      const startTs = performance.now();
+      const dur = 1400;
+      function step(now) {
+        const t = clamp((now - startTs) / dur, 0, 1);
+        bgMusic.volume = startVol + (TARGET_VOL - startVol) * t;
+        if (t < 1 && !bgMusic.paused) {
+          fadeRaf = requestAnimationFrame(step);
+        } else {
+          fadeRaf = null;
+        }
+      }
+      fadeRaf = requestAnimationFrame(step);
+    }
+
+    function tryPlayMusic() {
+      if (!bgMusic.paused || userPaused) return;
+      bgMusic.volume = 0.02;
+      const playPromise = bgMusic.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise.then(() => {
+          updateMusicUI(true);
+          fadeInVolume();
+        }).catch(() => {
+          updateMusicUI(false);
+        });
+      }
+    }
+
+    musicBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    musicBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (bgMusic.paused) {
+        userPaused = false;
+        bgMusic.volume = 0.02;
+        bgMusic.play().then(() => {
+          updateMusicUI(true);
+          fadeInVolume();
+        }).catch(() => {});
+      } else {
+        userPaused = true;
+        if (fadeRaf) cancelAnimationFrame(fadeRaf);
+        bgMusic.pause();
+        updateMusicUI(false);
+      }
+    });
+
+    // Attempt immediate autoplay; if blocked by browser policy, start on first user gesture
+    tryPlayMusic();
+    const unlockOnce = () => {
+      if (!userPaused && bgMusic.paused) {
+        tryPlayMusic();
+      }
+    };
+    window.addEventListener('pointerdown', unlockOnce, { passive: true });
+    window.addEventListener('keydown', unlockOnce, { passive: true });
   }
 
   requestAnimationFrame(renderFrame);

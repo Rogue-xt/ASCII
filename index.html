@@ -1,14 +1,50 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Living ASCII Portrait</title>
-  <link rel="stylesheet" href="styles.css" />
-</head>
-<body>
-  <canvas id="wallpaper" aria-label="Living ASCII Portrait Wallpaper"></canvas>
-  <script src="portrait-data.js"></script>
-  <script src="wallpaper.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Darling</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="icon" type="image/png" href="/Living-ASCII-Portrait/favicon.png" />
+  </head>
+  <body>
+    <canvas id="wallpaper"
+      aria-label="Living ASCII Portrait Wallpaper"></canvas>
+    <audio id="bg-music" autoplay loop preload="auto">
+      <source
+        src="music/Rathinamo%20%E2%9D%A4%EF%B8%8F%20Saurav%20Srisan%20Tanisha%20Gnanavel%20Vidhu%2C%20Yogalakshmi%20Tamil%20Indie.mp3"
+        type="audio/mpeg" />
+    </audio>
+    <button id="music-toggle" type="button" aria-label="Toggle background music"
+      aria-pressed="false">♪ Play Music</button>
+    <script src="portrait-data.js"></script>
+    <script src="wallpaper.js"></script>
+  </body>
+  <script>
+    const music = document.getElementById("bg-music");
+const musicToggle = document.getElementById("music-toggle");
+
+async function startMusic() {
+  try {
+    await music.play();
+    musicToggle.textContent = "♫ Pause Music";
+    musicToggle.setAttribute("aria-pressed", "true");
+
+    document.removeEventListener("click", startMusic);
+    document.removeEventListener("touchstart", startMusic);
+    document.removeEventListener("keydown", startMusic);
+  } catch (error) {
+    console.log("Could not play music:", error);
+  }
+}
+
+window.addEventListener("load", () => {
+  music.play().catch(() => {
+    document.addEventListener("click", startMusic);
+    document.addEventListener("touchstart", startMusic);
+    document.addEventListener("keydown", startMusic);
+  });
+});
+  </script>
 </html>

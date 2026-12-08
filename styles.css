@@ -22,3 +22,33 @@ html, body {
   display: block;
   background-color: #000000;
 }
+
+#music-toggle {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 10;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(220, 232, 255, 0.24);
+  background: rgba(0, 0, 0, 0.62);
+  color: rgba(232, 240, 255, 0.82);
+  font-family: "SF Mono", "Menlo", "Consolas", "Liberation Mono", "Courier New", monospace;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+#music-toggle:hover {
+  border-color: rgba(236, 244, 255, 0.52);
+  color: #ffffff;
+  background: rgba(18, 22, 30, 0.78);
+}
+
+#music-toggle.is-playing {
+  border-color: rgba(220, 236, 255, 0.42);
+  color: rgba(244, 248, 255, 0.95);
+}
